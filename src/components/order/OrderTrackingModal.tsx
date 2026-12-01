@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Search, CheckCircle2, Clock, Truck, Package, MapPin } from 'lucide-react';
 import { Order } from '../../types/index.ts';
+import { trackOrder } from '../../services/apiClient.ts';
 
 interface OrderTrackingModalProps {
   isOpen: boolean;
@@ -32,34 +33,14 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
     setErrorMsg('');
 
     try {
-      // First check local list
-      const clean = searchQuery.trim().toUpperCase();
-      const local = allOrders.find(o => o.id === clean || o.customer.phoneNumber === searchQuery.trim());
-      if (local) {
-        setFoundOrder(local);
-        setLoading(false);
-        return;
-      }
-
-      // Fetch from API
-      const res = await fetch(`/api/orders/${encodeURIComponent(clean)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setFoundOrder(data);
+      const found = await trackOrder(searchQuery, allOrders);
+      if (found) {
+        setFoundOrder(found);
       } else {
-        // Try searching by phone
-        const phoneRes = await fetch(`/api/orders?phone=${encodeURIComponent(searchQuery.trim())}`);
-        if (phoneRes.ok) {
-          const list = await phoneRes.json();
-          if (list.length > 0) {
-            setFoundOrder(list[0]);
-          } else {
-            setErrorMsg(`Order "${searchQuery}" not found. Please double-check your order ID or phone number.`);
-            setFoundOrder(null);
-          }
-        }
+        setErrorMsg(`Order "${searchQuery}" not found. Please double-check your order ID or phone number.`);
+        setFoundOrder(null);
       }
-    } catch (err) {
+    } catch {
       setErrorMsg('Failed to query order status. Please check your internet connection.');
     } finally {
       setLoading(false);

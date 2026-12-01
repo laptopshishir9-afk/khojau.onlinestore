@@ -20,6 +20,18 @@ import { SearchResultsPage } from './components/search/SearchResultsPage.tsx';
 import { AdminKhojauPage } from './components/admin/AdminKhojauPage.tsx';
 import { AdminDashboard } from './components/admin/AdminDashboard.tsx';
 import {
+  getAppRoute,
+  getAppSearchQuery,
+  navigateToAppPath,
+} from './utils/routing.ts';
+import {
+  fetchInitialData,
+  fetchOrdersList,
+  isStaticHostingMode,
+  validateCoupon,
+  submitOrder,
+} from './services/apiClient.ts';
+import {
   Product,
   Category,
   CartItem,
@@ -35,38 +47,26 @@ import {
 } from './types/index.ts';
 
 export default function App() {
-  // Navigation / Route Handling (supporting /adminkhojau direct route & /search)
-  const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname);
-  const [searchQuery, setSearchQuery] = useState<string>(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('q') || '';
-    } catch {
-      return '';
-    }
-  });
+  // Navigation / Route Handling (supporting /adminkhojau direct route & /search across root and GitHub Pages subpaths)
+  const [currentPath, setCurrentPath] = useState<string>(() => getAppRoute());
+  const [searchQuery, setSearchQuery] = useState<string>(() => getAppSearchQuery());
 
   useEffect(() => {
     const handlePopState = () => {
-      setCurrentPath(window.location.pathname);
-      try {
-        const params = new URLSearchParams(window.location.search);
-        setSearchQuery(params.get('q') || '');
-      } catch {}
+      setCurrentPath(getAppRoute());
+      setSearchQuery(getAppSearchQuery());
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   const navigateTo = (path: string) => {
-    window.history.pushState({}, '', path);
-    try {
-      const parsedUrl = new URL(path, window.location.origin);
-      setCurrentPath(parsedUrl.pathname);
-      const q = parsedUrl.searchParams.get('q') || '';
-      setSearchQuery(q);
-    } catch {
-      setCurrentPath(path);
+    const { route, query } = navigateToAppPath(path);
+    setCurrentPath(route);
+    if (route === '/search') {
+      setSearchQuery(query);
+    } else if (route === '/') {
+      setSearchQuery('');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -236,75 +236,91 @@ export default function App() {
     localStorage.setItem('khojau_wishlist', JSON.stringify(wishlist));
   }, [wishlist]);
 
-  // Fetch initial store data from backend API
+  // Fetch initial store data from backend API (or static fallback on GitHub Pages)
   const loadInitialData = async () => {
     try {
-      const res = await fetch('/api/initial-data');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.products) setProducts(data.products);
-        if (data.categories) setCategories(data.categories);
-        if (data.flashSales) setFlashSales(data.flashSales);
-        if (data.banners) setBanners(data.banners);
-        if (data.coupons) setCoupons(data.coupons);
-        if (data.settings) setSettings(data.settings);
-        if (data.paymentGateways) setPaymentGateways(data.paymentGateways);
-        if (data.libraryImages) setLibraryImages(data.libraryImages);
-      }
+      const data = await fetchInitialData();
+      if (data.products) setProducts(data.products);
+      if (data.categories) setCategories(data.categories);
+      if (data.flashSales) setFlashSales(data.flashSales);
+      if (data.banners) setBanners(data.banners);
+      if (data.coupons) setCoupons(data.coupons);
+      if (data.settings) setSettings(data.settings);
+      if (data.paymentGateways) setPaymentGateways(data.paymentGateways);
+      if (data.libraryImages) setLibraryImages(data.libraryImages);
     } catch (err) {
       console.warn('Initial data load warning:', err);
     }
 
     try {
-      const ordersRes = await fetch('/api/orders');
-      if (ordersRes.ok) {
-        const orderList = await ordersRes.json();
-        setOrders(orderList);
-      }
+      const orderList = await fetchOrdersList();
+      setOrders(orderList);
     } catch {}
   };
 
   useEffect(() => {
-    loadInitialData();
-
-    // 1. Live SSE Sync with Backend Single-Source-of-Truth
     let eventSource: EventSource | null = null;
-    try {
-      eventSource = new EventSource('/api/events');
-      eventSource.addEventListener('sync', () => {
-        loadInitialData();
-      });
-      eventSource.onmessage = () => {
-        loadInitialData();
-      };
-      eventSource.onerror = () => {
-        // SSE handles reconnection automatically
-      };
-    } catch (e) {
-      console.warn('SSE initialization error:', e);
-    }
+    let pollInterval: ReturnType<typeof setInterval> | null = null;
+    let cancelled = false;
+
+    const initRealtimeSync = async () => {
+      await loadInitialData();
+      if (cancelled || isStaticHostingMode()) {
+        return;
+      }
+
+      // 1. Live SSE Sync with Backend Single-Source-of-Truth
+      try {
+        eventSource = new EventSource('/api/events');
+        eventSource.addEventListener('sync', () => {
+          loadInitialData();
+        });
+        eventSource.onmessage = () => {
+          loadInitialData();
+        };
+        eventSource.onerror = () => {
+          if (isStaticHostingMode() && eventSource) {
+            eventSource.close();
+          }
+        };
+      } catch (e) {
+        console.warn('SSE initialization error:', e);
+      }
+
+      // 3. Fallback polling interval every 8s for rock-solid cross-device sync
+      pollInterval = setInterval(() => {
+        if (!isStaticHostingMode()) {
+          loadInitialData();
+        }
+      }, 8000);
+    };
+
+    initRealtimeSync();
 
     // 2. Window focus & visibility revalidation
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !isStaticHostingMode()) {
+        loadInitialData();
+      }
+    };
+    const handleFocus = () => {
+      if (!isStaticHostingMode()) {
         loadInitialData();
       }
     };
     window.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', loadInitialData);
-
-    // 3. Fallback polling interval every 8s for rock-solid cross-device sync
-    const pollInterval = setInterval(() => {
-      loadInitialData();
-    }, 8000);
+    window.addEventListener('focus', handleFocus);
 
     return () => {
+      cancelled = true;
       if (eventSource) {
         eventSource.close();
       }
       window.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', loadInitialData);
-      clearInterval(pollInterval);
+      window.removeEventListener('focus', handleFocus);
+      if (pollInterval) {
+        clearInterval(pollInterval);
+      }
     };
   }, []);
 
@@ -366,21 +382,15 @@ export default function App() {
   };
 
   const handleApplyCoupon = async (code: string) => {
-    const subtotal = cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+    const currentSubtotal = cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
     try {
-      const res = await fetch('/api/coupons/validate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, subtotal }),
-      });
-      const data = await res.json();
-      if (data.valid) {
+      const data = await validateCoupon(code, currentSubtotal);
+      if (data.success && data.code && typeof data.discount === 'number') {
         setAppliedCoupon({ code: data.code, discount: data.discount });
         return { success: true, message: data.message };
-      } else {
-        return { success: false, message: data.message };
       }
+      return { success: false, message: data.message };
     } catch {
       return { success: false, message: 'Failed to validate coupon' };
     }
@@ -413,26 +423,15 @@ export default function App() {
       paymentMethod,
     };
 
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(orderPayload),
-    });
+    const newOrder = await submitOrder(orderPayload);
+    setIsCheckoutOpen(false);
+    handleClearCart();
+    loadInitialData();
 
-    if (res.ok) {
-      const newOrder: Order = await res.json();
-      setIsCheckoutOpen(false);
-      handleClearCart();
-      loadInitialData();
-
-      if (paymentMethod === 'cod') {
-        setConfirmedOrder(newOrder);
-      } else {
-        setActivePaymentOrder(newOrder);
-      }
+    if (paymentMethod === 'cod') {
+      setConfirmedOrder(newOrder);
     } else {
-      const err = await res.json();
-      throw new Error(err.error || 'Failed to submit order');
+      setActivePaymentOrder(newOrder);
     }
   };
 

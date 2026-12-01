@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KHOJAU NEPAL (खोजौँ नेपाल) - Redirecting...</title>
+    <script>
+      (function () {
+        var l = window.location;
+        var pathname = l.pathname || '/';
+        var baseDir = '/';
+
+        // Detect known SPA routes (/adminkhojau, /search) regardless of repo subpath depth
+        var knownRoutes = ['/adminkhojau', '/search'];
+        var matchedRoute = '';
+        for (var i = 0; i < knownRoutes.length; i++) {
+          var route = knownRoutes[i];
+          var idx = pathname.indexOf(route);
+          if (idx !== -1 && (pathname.length === idx + route.length || pathname.charAt(idx + route.length) === '/')) {
+            baseDir = pathname.slice(0, idx) + '/';
+            matchedRoute = pathname.slice(idx);
+            break;
+          }
+        }
+
+        if (!matchedRoute) {
+          // On *.github.io project pages, first path segment is the repository name
+          var pathSegmentsToKeep = l.hostname.endsWith('.github.io') ? 1 : 0;
+          var parts = pathname.split('/').filter(Boolean);
+          if (pathSegmentsToKeep > 0 && parts.length >= pathSegmentsToKeep) {
+            baseDir = '/' + parts.slice(0, pathSegmentsToKeep).join('/') + '/';
+            matchedRoute = '/' + parts.slice(pathSegmentsToKeep).join('/');
+          } else {
+            baseDir = '/';
+            matchedRoute = pathname;
+          }
+        }
+
+        var fullRoute = (matchedRoute || '/') + (l.search || '') + (l.hash || '');
+        var targetUrl = l.protocol + '//' + l.host + baseDir + '?__ghp=' + encodeURIComponent(fullRoute);
+        l.replace(targetUrl);
+      })();
+    </script>
+  </head>
+  <body style="font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0;">
+    <noscript>
+      <div style="text-align: center; padding: 24px;">
+        <h1 style="margin: 0 0 8px; font-size: 20px;">KHOJAU NEPAL (खोजौँ नेपाल)</h1>
+        <p style="margin: 0; font-size: 14px; color: #64748b;">Please enable JavaScript in your browser to browse our store.</p>
+      </div>
+    </noscript>
+  </body>
+</html>

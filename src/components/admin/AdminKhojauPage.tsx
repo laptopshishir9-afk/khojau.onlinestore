@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Lock, Eye, EyeOff, ShieldCheck, Mail, ArrowRight, ArrowLeft } from 'lucide-react';
 import { MascotLogo } from '../common/MascotLogo.tsx';
 import { AdminDashboard } from './AdminDashboard.tsx';
+import { adminLogin } from '../../services/apiClient.ts';
 import {
   Product,
   Category,
@@ -67,14 +68,8 @@ export const AdminKhojauPage: React.FC<AdminKhojauPageProps> = ({
     setErrorMsg('');
 
     try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success && data.token) {
+      const data = await adminLogin(username, password);
+      if (data.success && data.token) {
         setAdminToken(data.token);
         setPassword('');
       } else {

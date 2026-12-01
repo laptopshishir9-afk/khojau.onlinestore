@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MessageSquare, X, Send, Sparkles, ShoppingCart, RotateCcw, User } from 'lucide-react';
 import { MascotLogo } from '../common/MascotLogo.tsx';
 import { Product, ChatMessage } from '../../types/index.ts';
+import { sendKhojauSathiMessage } from '../../services/apiClient.ts';
+import { navigateToAppPath } from '../../utils/routing.ts';
 
 interface KhojauSathiProps {
   onSelectProduct: (product: Product) => void;
@@ -57,7 +59,7 @@ export const KhojauSathi: React.FC<KhojauSathiProps> = ({
       if (onOpenAdmin) {
         onOpenAdmin();
       } else {
-        window.history.pushState({}, '', '/adminkhojau');
+        navigateToAppPath('/adminkhojau');
         window.dispatchEvent(new PopStateEvent('popstate'));
       }
       return;
@@ -80,13 +82,7 @@ export const KhojauSathi: React.FC<KhojauSathiProps> = ({
         text: m.text,
       }));
 
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: clean, history }),
-      });
-
-      const data = await res.json();
+      const data = await sendKhojauSathiMessage(clean, history);
 
       // Check if backend also signals secret admin activation
       if (data.action === 'open_admin') {
@@ -95,7 +91,7 @@ export const KhojauSathi: React.FC<KhojauSathiProps> = ({
           if (onOpenAdmin) {
             onOpenAdmin();
           } else {
-            window.history.pushState({}, '', '/adminkhojau');
+            navigateToAppPath('/adminkhojau');
             window.dispatchEvent(new PopStateEvent('popstate'));
           }
         }, 300);

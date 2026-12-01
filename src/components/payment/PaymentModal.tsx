@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { Clock, CheckCircle2, Copy, AlertCircle, ArrowLeft } from 'lucide-react';
 import { Order, PaymentGatewayConfig } from '../../types/index.ts';
+import { verifyOrderPayment } from '../../services/apiClient.ts';
 
 interface PaymentModalProps {
   order: Order;
@@ -83,18 +84,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     setIsVerifying(true);
     setVerificationError('');
     try {
-      const res = await fetch(`/api/orders/${order.id}/verify-payment`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ referenceId: `NP-${Math.floor(100000 + Math.random() * 900000)}` }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setIsVerifying(false);
-        onPaymentSuccess(data.order);
-      } else {
-        throw new Error(data.error || 'Verification failed');
-      }
+      const referenceId = `NP-${Math.floor(100000 + Math.random() * 900000)}`;
+      const verifiedOrder = await verifyOrderPayment(order.id, referenceId);
+      setIsVerifying(false);
+      onPaymentSuccess(verifiedOrder);
     } catch (err: any) {
       setIsVerifying(false);
       setVerificationError(err.message || 'Payment verification failed. Please try again.');

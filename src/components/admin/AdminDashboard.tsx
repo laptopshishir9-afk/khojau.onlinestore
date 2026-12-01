@@ -36,6 +36,7 @@ import {
   Filter
 } from 'lucide-react';
 import { MascotLogo } from '../common/MascotLogo.tsx';
+import { adminRequest } from '../../services/apiClient.ts';
 import {
   Product,
   Category,
@@ -219,29 +220,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const url = isNew ? '/api/products' : `/api/products/${editingProduct.id}`;
       const method = isNew ? 'POST' : 'PUT';
 
-      const res = await fetch(url, {
-        method,
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          ...editingProduct,
-          price: Number(editingProduct.price),
-          originalPrice: editingProduct.originalPrice ? Number(editingProduct.originalPrice) : undefined,
-          stock: Number(editingProduct.stock ?? 15),
-          discountPercent: editingProduct.discountPercent ? Number(editingProduct.discountPercent) : 0,
-          images: editingProduct.images?.length ? editingProduct.images : ['https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=700&q=80'],
-          sku: editingProduct.sku || `KH-${Math.floor(1000 + Math.random() * 9000)}`,
-          adminPassword,
-        }),
+      const { ok, data } = await adminRequest(url, method, getAuthHeaders(), {
+        ...editingProduct,
+        price: Number(editingProduct.price),
+        originalPrice: editingProduct.originalPrice ? Number(editingProduct.originalPrice) : undefined,
+        stock: Number(editingProduct.stock ?? 15),
+        discountPercent: editingProduct.discountPercent ? Number(editingProduct.discountPercent) : 0,
+        images: editingProduct.images?.length ? editingProduct.images : ['https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=700&q=80'],
+        sku: editingProduct.sku || `KH-${Math.floor(1000 + Math.random() * 9000)}`,
+        adminPassword,
       });
 
-      if (res.ok) {
+      if (ok) {
         showNotification(isNew ? 'Product created successfully!' : 'Product updated!');
         setShowProductModal(false);
         setEditingProduct(null);
         await onRefreshData();
       } else {
-        const err = await res.json();
-        showNotification(err.error || 'Failed to save product.', 'error');
+        showNotification(data?.error || 'Failed to save product.', 'error');
       }
     } catch {
       showNotification('Network connection error.', 'error');
@@ -251,12 +247,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleDeleteProduct = async (id: string) => {
     if (!confirm('Are you sure you want to delete this product?')) return;
     try {
-      const res = await fetch(`/api/products/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ adminPassword }),
-      });
-      if (res.ok) {
+      const { ok } = await adminRequest(`/api/products/${id}`, 'DELETE', getAuthHeaders(), { adminPassword });
+      if (ok) {
         showNotification('Product deleted successfully.');
         await onRefreshData();
       }
@@ -268,17 +260,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleDuplicateProduct = async (product: Product) => {
     try {
       const { id, createdAt, ...rest } = product;
-      const res = await fetch('/api/products', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          ...rest,
-          name: `${product.name} (Copy)`,
-          sku: `KH-${Math.floor(1000 + Math.random() * 9000)}`,
-          adminPassword,
-        }),
+      const { ok } = await adminRequest('/api/products', 'POST', getAuthHeaders(), {
+        ...rest,
+        name: `${product.name} (Copy)`,
+        sku: `KH-${Math.floor(1000 + Math.random() * 9000)}`,
+        adminPassword,
       });
-      if (res.ok) {
+      if (ok) {
         showNotification('Product duplicated.');
         await onRefreshData();
       }
@@ -300,26 +288,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const url = isNew ? '/api/categories' : `/api/categories/${editingCategory.id}`;
       const method = isNew ? 'POST' : 'PUT';
 
-      const res = await fetch(url, {
-        method,
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          name: editingCategory.name,
-          nameNepali: editingCategory.nameNepali || editingCategory.name,
-          icon: editingCategory.icon || 'Package',
-          color: editingCategory.color || 'bg-red-50 text-red-600',
-          adminPassword,
-        }),
+      const { ok, data } = await adminRequest(url, method, getAuthHeaders(), {
+        name: editingCategory.name,
+        nameNepali: editingCategory.nameNepali || editingCategory.name,
+        icon: editingCategory.icon || 'Package',
+        color: editingCategory.color || 'bg-red-50 text-red-600',
+        adminPassword,
       });
 
-      if (res.ok) {
+      if (ok) {
         showNotification(isNew ? 'Category created!' : 'Category updated!');
         setShowCategoryModal(false);
         setEditingCategory(null);
         await onRefreshData();
       } else {
-        const err = await res.json();
-        showNotification(err.error || 'Failed to save category.', 'error');
+        showNotification(data?.error || 'Failed to save category.', 'error');
       }
     } catch {
       showNotification('Network connection error.', 'error');
@@ -329,17 +312,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleDeleteCategory = async (id: string) => {
     if (!confirm('Are you sure you want to delete this category?')) return;
     try {
-      const res = await fetch(`/api/categories/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ adminPassword }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const { ok, data } = await adminRequest(`/api/categories/${id}`, 'DELETE', getAuthHeaders(), { adminPassword });
+      if (ok && data?.success) {
         showNotification('Category deleted.');
         await onRefreshData();
       } else {
-        showNotification(data.message || 'Cannot delete category in use.', 'error');
+        showNotification(data?.message || 'Cannot delete category in use.', 'error');
       }
     } catch {
       showNotification('Failed to delete category.', 'error');
@@ -359,20 +337,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const url = isNew ? '/api/banners' : `/api/banners/${editingBanner.id}`;
       const method = isNew ? 'POST' : 'PUT';
 
-      const res = await fetch(url, {
-        method,
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          ...editingBanner,
-          buttonText: editingBanner.buttonText || 'Shop Now →',
-          displayPosition: editingBanner.displayPosition || 'hero',
-          order: Number(editingBanner.order || 1),
-          isActive: editingBanner.isActive !== false,
-          adminPassword,
-        }),
+      const { ok } = await adminRequest(url, method, getAuthHeaders(), {
+        ...editingBanner,
+        buttonText: editingBanner.buttonText || 'Shop Now →',
+        displayPosition: editingBanner.displayPosition || 'hero',
+        order: Number(editingBanner.order || 1),
+        isActive: editingBanner.isActive !== false,
+        adminPassword,
       });
 
-      if (res.ok) {
+      if (ok) {
         showNotification(isNew ? 'Banner created!' : 'Banner updated!');
         setShowBannerModal(false);
         setEditingBanner(null);
@@ -388,12 +362,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleDeleteBanner = async (id: string) => {
     if (!confirm('Are you sure you want to delete this banner?')) return;
     try {
-      const res = await fetch(`/api/banners/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ adminPassword }),
-      });
-      if (res.ok) {
+      const { ok } = await adminRequest(`/api/banners/${id}`, 'DELETE', getAuthHeaders(), { adminPassword });
+      if (ok) {
         showNotification('Banner removed.');
         await onRefreshData();
       }
@@ -411,20 +381,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     try {
-      const res = await fetch('/api/flash-sales', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          ...editingFlashSale,
-          discountType: editingFlashSale.discountType || 'percentage',
-          discountValue: Number(editingFlashSale.discountValue || 50),
-          endDate: editingFlashSale.endDate || new Date(Date.now() + 48 * 3600000).toISOString(),
-          status: 'active',
-          adminPassword,
-        }),
+      const { ok } = await adminRequest('/api/flash-sales', 'POST', getAuthHeaders(), {
+        ...editingFlashSale,
+        discountType: editingFlashSale.discountType || 'percentage',
+        discountValue: Number(editingFlashSale.discountValue || 50),
+        endDate: editingFlashSale.endDate || new Date(Date.now() + 48 * 3600000).toISOString(),
+        status: 'active',
+        adminPassword,
       });
 
-      if (res.ok) {
+      if (ok) {
         showNotification('Flash Sale updated and live!');
         setShowFlashSaleModal(false);
         setEditingFlashSale(null);
@@ -445,17 +411,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ...updatedSettingsPartial,
       };
 
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          adminPassword,
-          settings: payloadSettings,
-          paymentGateways: paymentForm,
-        }),
+      const { ok } = await adminRequest('/api/admin/settings', 'PUT', getAuthHeaders(), {
+        adminPassword,
+        settings: payloadSettings,
+        paymentGateways: paymentForm,
       });
 
-      if (res.ok) {
+      if (ok) {
         setSettingsForm(payloadSettings);
         showNotification(`${sectionName} saved successfully!`);
         await onRefreshData();
@@ -470,17 +432,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // 6. Order Status Update
   const handleUpdateOrderStatus = async (orderId: string, orderStatus: string, paymentStatus?: string) => {
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          orderStatus,
-          paymentStatus,
-          adminPassword,
-        }),
+      const { ok } = await adminRequest(`/api/orders/${orderId}/status`, 'PUT', getAuthHeaders(), {
+        orderStatus,
+        paymentStatus,
+        adminPassword,
       });
 
-      if (res.ok) {
+      if (ok) {
         showNotification(`Order ${orderId} updated to ${orderStatus}.`);
         await onRefreshData();
       } else {
@@ -512,26 +470,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     try {
-      const res = await fetch('/api/admin/change-credentials', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          currentPassword: currentPasswordInput,
-          newUsername: adminUsernameInput || undefined,
-          newPassword: adminPasswordInput,
-          confirmPassword: confirmPasswordInput,
-          adminPassword,
-        }),
+      const { ok, data } = await adminRequest('/api/admin/change-credentials', 'POST', getAuthHeaders(), {
+        currentPassword: currentPasswordInput,
+        newUsername: adminUsernameInput || undefined,
+        newPassword: adminPasswordInput,
+        confirmPassword: confirmPasswordInput,
+        adminPassword,
       });
 
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
+      if (ok) {
         showNotification('Admin password updated successfully! Please use your new password on next login.');
         setCurrentPasswordInput('');
         setAdminPasswordInput('');
         setConfirmPasswordInput('');
       } else {
-        showNotification(data.error || 'Failed to update password.', 'error');
+        showNotification(data?.error || 'Failed to update password.', 'error');
       }
     } catch {
       showNotification('Network error while updating password.', 'error');

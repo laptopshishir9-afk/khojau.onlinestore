@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, User, ShoppingBag, MapPin, Phone, Mail, LogOut, Package, CheckCircle2, Clock } from 'lucide-react';
 import { User as UserType, Order } from '../../types/index.ts';
+import { fetchCustomerOrders, updateCustomerProfile } from '../../services/apiClient.ts';
 
 interface CustomerDashboardModalProps {
   isOpen: boolean;
@@ -34,11 +35,8 @@ export const CustomerDashboardModal: React.FC<CustomerDashboardModalProps> = ({
       if (!user) return;
       setLoadingOrders(true);
       try {
-        const res = await fetch(`/api/customer/orders?user=${encodeURIComponent(user.email)}`);
-        if (res.ok) {
-          const data = await res.json();
-          setUserOrders(data);
-        }
+        const data = await fetchCustomerOrders(user.email);
+        setUserOrders(data);
       } catch (err) {
         console.error('Failed to load customer orders:', err);
       } finally {
@@ -55,15 +53,8 @@ export const CustomerDashboardModal: React.FC<CustomerDashboardModalProps> = ({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/auth/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: user.id,
-          updates: { fullName, phoneNumber },
-        }),
-      });
-      if (res.ok) {
+      const ok = await updateCustomerProfile(user.id, { fullName, phoneNumber });
+      if (ok) {
         user.fullName = fullName;
         user.phoneNumber = phoneNumber;
         setProfileMsg('Profile updated successfully!');

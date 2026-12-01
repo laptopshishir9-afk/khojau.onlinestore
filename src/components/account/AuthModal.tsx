@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Eye, EyeOff, User, Mail, Phone, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { MascotLogo } from '../common/MascotLogo.tsx';
 import { User as UserType } from '../../types/index.ts';
+import { registerCustomer, loginCustomer, forgotCustomerPassword } from '../../services/apiClient.ts';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -49,53 +50,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       setLoading(true);
       try {
-        const res = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fullName, email, password, phoneNumber }),
-        });
-        const data = await res.json();
-        if (res.ok && data.user) {
-          onAuthSuccess(data.user, data.token);
-          onClose();
-        } else {
-          setErrorMessage(data.error || 'Registration failed. Please check your details.');
-        }
+        const data = await registerCustomer({ fullName, email, password, phoneNumber });
+        onAuthSuccess(data.user, data.token);
+        onClose();
       } catch (err: any) {
-        setErrorMessage(err.message || 'Network error occurred. Please try again.');
+        setErrorMessage(err.message || 'Registration failed. Please check your details.');
       } finally {
         setLoading(false);
       }
     } else if (mode === 'login') {
       setLoading(true);
       try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ emailOrPhone: email, password }),
-        });
-        const data = await res.json();
-        if (res.ok && data.user) {
-          onAuthSuccess(data.user, data.token);
-          onClose();
-        } else {
-          setErrorMessage(data.error || 'Invalid email or password.');
-        }
+        const data = await loginCustomer(email, password);
+        onAuthSuccess(data.user, data.token);
+        onClose();
       } catch (err: any) {
-        setErrorMessage(err.message || 'Network error occurred.');
+        setErrorMessage(err.message || 'Invalid email or password.');
       } finally {
         setLoading(false);
       }
     } else if (mode === 'forgot') {
       setLoading(true);
       try {
-        const res = await fetch('/api/auth/forgot-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email }),
-        });
-        const data = await res.json();
-        setSuccessMessage(data.message || 'Recovery email dispatched.');
+        const message = await forgotCustomerPassword(email);
+        setSuccessMessage(message || 'Recovery email dispatched.');
       } catch {
         setErrorMessage('Unable to process recovery request at this time.');
       } finally {

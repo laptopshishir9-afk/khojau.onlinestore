@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, X, ShieldCheck, Key } from 'lucide-react';
 import { MascotLogo } from '../common/MascotLogo.tsx';
+import { adminLogin } from '../../services/apiClient.ts';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
@@ -27,14 +28,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
     setErrorMsg('');
 
     try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const data = await adminLogin('admin@khojau.com', password);
+      if (data.success) {
         onLoginSuccess(password);
         onClose();
       } else {
