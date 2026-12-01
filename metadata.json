@@ -1,0 +1,6 @@
+{
+  "name": "KHOJAUNEPAL (खोजौँनेपाल)",
+  "description": "KHOJAUNEPAL (खोजौँनेपाल) — खोजौँ, रोजौँ, बचाऔँ! Premium Nepali online shopping platform with Tihar festive deals, Flash Sales, dynamic eSewa/Khalti QR payments, and KHOJAUNEPAL Sathi AI assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
